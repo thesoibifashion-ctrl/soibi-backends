@@ -7,7 +7,7 @@ This guide describes the backend contract after migration `027_refresh_tokens.sq
 - Access JWTs remain Bearer tokens signed with `JWT_SECRET`, with the profile UUID in `sub` and the current role in `role`. The default access lifetime is 15 minutes.
 - Refresh tokens are 48 random bytes encoded as base64url. PostgreSQL stores only a SHA-256 hash, with a family ID, expiry, revocation timestamp, and replacement link. The default lifetime is 30 days and is renewed on rotation.
 - Email-code and Google sign-in both issue the same session contract. The access token is returned in JSON; refresh token is set as an HttpOnly cookie.
-- `POST /api/auth/refresh` rotates the cookie token in a transaction. A replayed rotated token revokes the entire token family. Logout revokes that family.
+- `POST /api/auth/refresh` rotates the cookie token in a transaction. A token revoked by rotation can be retried during the configured grace period; after that, reuse revokes the entire token family. Logout revokes the whole family immediately.
 - Auth endpoints have per-process IP limits. Also configure equivalent limits at the gateway when running multiple API instances.
 
 Deployment steps:
@@ -25,6 +25,7 @@ Deployment steps:
 | `JWT_SECRET` | required | Access JWT signing secret |
 | `JWT_EXPIRES_IN` | `15m` | Access token lifetime |
 | `REFRESH_TOKEN_EXPIRES_IN` | `30d` | Refresh cookie and database lifetime |
+| `REFRESH_TOKEN_GRACE_PERIOD_SECONDS` | `30` | Seconds after rotation in which a rotation-revoked token may be retried |
 | `REFRESH_COOKIE_SAME_SITE` | `lax` | `lax`, `strict`, or `none`; `none` is sent with `Secure` |
 | `FRONTEND_URL`, `ADMIN_URL`, `LIVE_URL` | required | CORS allowed origins |
 
@@ -70,6 +71,8 @@ Google OAuth (`GET /api/auth/google` and `GET /api/auth/google/callback`) issues
 ### Refresh
 
 `POST /api/auth/refresh` takes no JSON body. Send the `refresh_token` cookie. Success returns the same session JSON shape as sign-in and replaces the cookie with a newly rotated token.
+
+If a page reload or another tab submits the previous cookie shortly after a successful refresh, the backend accepts it for `REFRESH_TOKEN_GRACE_PERIOD_SECONDS` (30 seconds by default) and issues another refresh token in the same family. It leaves other tokens issued during that window valid, because the browser may retain either response's cookie. The grace window starts at the token's first rotation and is not extended by retries. Once it expires, reuse revokes the family. The grace rule applies only to tokens revoked by rotation; logout, password changes, replay detection, and administrative revocation invalidate the family immediately. Expired tokens and inactive accounts remain rejected.
 
 ### Logout
 
@@ -158,7 +161,7 @@ The email-code request is a separate `POST /api/auth/request-code` with `{ email
 - On page reload, the in-memory access token is gone. Call `POST /api/auth/refresh` with credentials during app startup; on success, store the returned access token and user in memory. On failure, show the signed-out state.
 - A `401` from a protected request means its access token is missing, invalid, or expired. Attempt refresh once, then retry that request once. If refresh returns `401` (missing, invalid, expired, revoked, or replayed cookie), clear local auth state and require sign-in. The backend returns the standard error envelope with a clear message.
 - `403` means the account is disabled or the user's role is insufficient; do not loop through refresh for it. `429` means the auth endpoint limit was reached; show a retry-later message.
-- If concurrent requests fail with `401`, all must await the same `refreshInFlight` promise. Do not start multiple refresh requests: refresh tokens rotate, so a second use of the old cookie is treated as reuse and revokes the token family.
+- If concurrent requests fail with `401`, all should await the same `refreshInFlight` promise to avoid unnecessary refreshes. The backend also tolerates old-cookie retries for the configured grace window, while reuse after the window revokes the token family.
 - Use `user.role` to show or hide customer/admin UI. This is only a presentation aid. Protected API operations must continue to rely on backend `requireAuth` and role middleware.
 
 ### Cross-origin details

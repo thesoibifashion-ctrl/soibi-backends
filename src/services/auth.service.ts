@@ -72,13 +72,14 @@ export async function rotateSession(refreshToken: string): Promise<IssuedSession
   const result = await rotateRefreshToken({
     tokenHash: tokenHash(refreshToken), replacementHash: tokenHash(replacementToken),
     replacementExpiresAt: new Date(Date.now() + lifetimeMs(env.refreshTokenExpiresIn)),
+    gracePeriodSeconds: env.refreshTokenGracePeriodSeconds,
   });
   if (result.status !== 'ok') {
     throw AppError.unauthorized(result.status === 'expired' ? 'Refresh token expired' : result.status === 'revoked' ? 'Refresh token revoked or reused' : 'Invalid refresh token');
   }
   const user = await findProfileById(result.profileId);
   if (!user || !user.isActive) {
-    await revokeRefreshToken(tokenHash(replacementToken));
+    await revokeRefreshToken(tokenHash(replacementToken), 'admin');
     throw AppError.unauthorized('Session is no longer valid');
   }
   return { accessToken: createAccessToken(user), tokenType: 'Bearer', expiresIn: env.jwtExpiresIn, user, refreshToken: replacementToken };
