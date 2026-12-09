@@ -403,9 +403,9 @@ Create gallery metadata:
 
 | Method | Route | Auth | Purpose / usage |
 | --- | --- | --- | --- |
-| `GET` | `/api/blog` | Public | Lists published posts, newest first. |
+| `GET` | `/api/blog` | Public | Lists published posts by `sortOrder` ascending, then creation time ascending. |
 | `GET` | `/api/blog/:slug` | Public | Returns one published post by slug. |
-| `GET` | `/api/admin/blog` | Admin/Super Admin token | Lists all posts, including drafts. |
+| `GET` | `/api/admin/blog` | Admin/Super Admin token | Lists all posts, including drafts, by `sortOrder` ascending, then creation time ascending. |
 | `POST` | `/api/admin/blog` | Admin/Super Admin token | Creates a post. |
 | `PATCH` | `/api/admin/blog/:id` | Admin/Super Admin token | Partially updates a post. |
 | `DELETE` | `/api/admin/blog/:id` | Admin/Super Admin token | Deletes a post. |

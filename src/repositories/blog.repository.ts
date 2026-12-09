@@ -20,7 +20,7 @@ function rowToBlogPost(row: Record<string, unknown>): BlogPost {
 }
 
 export async function findPublishedBlogPosts(): Promise<BlogPost[]> {
-  const result = await pool.query(`SELECT ${fields} FROM blog_posts WHERE status = 'published' ORDER BY published_at DESC NULLS LAST, created_at DESC`);
+  const result = await pool.query(`SELECT ${fields} FROM blog_posts WHERE status = 'published' ORDER BY sort_order ASC, created_at ASC`);
   return (result.rows as Record<string, unknown>[]).map(rowToBlogPost);
 }
 
@@ -35,7 +35,7 @@ export async function findBlogPostById(id: string): Promise<BlogPost | null> {
 }
 
 export async function findAllBlogPosts(): Promise<BlogPost[]> {
-  const result = await pool.query(`SELECT ${fields} FROM blog_posts ORDER BY created_at DESC`);
+  const result = await pool.query(`SELECT ${fields} FROM blog_posts ORDER BY sort_order ASC, created_at ASC`);
   return (result.rows as Record<string, unknown>[]).map(rowToBlogPost);
 }
 
