@@ -101,7 +101,7 @@ All variables below are required by the current runtime configuration unless a d
 | `NODE_ENV` | No (defaults to `development`) | Application environment; enables production database SSL behavior when set to `production`. |
 | `DATABASE_URL` | Yes | PostgreSQL connection string. |
 | `JWT_SECRET` | Yes | Application JWT configuration value. |
-| `JWT_EXPIRES_IN` | No (defaults to `7d`) | Application JWT expiry configuration. |
+| `JWT_EXPIRES_IN` | No (defaults to `15m`) | Access-token lifetime. Users must sign in again after it expires. |
 | `GOOGLE_CLIENT_ID` | Yes | OAuth 2.0 web-client ID from Google Cloud. |
 | `GOOGLE_CLIENT_SECRET` | Yes | OAuth 2.0 web-client secret from Google Cloud. Keep secret. |
 | `GOOGLE_OAUTH_REDIRECT_URI` | Yes | Exact Google callback URL, for example `http://localhost:5001/api/auth/google/callback`. |
@@ -120,7 +120,7 @@ PORT=5001
 NODE_ENV=development
 DATABASE_URL=postgresql://...
 JWT_SECRET=...
-JWT_EXPIRES_IN=7d
+JWT_EXPIRES_IN=15m
 GOOGLE_CLIENT_ID=...
 GOOGLE_CLIENT_SECRET=...
 GOOGLE_OAUTH_REDIRECT_URI=http://localhost:5001/api/auth/google/callback
@@ -153,7 +153,7 @@ Roles are:
 | `admin` | Customer access plus all `/api/admin/*` endpoints. |
 | `super_admin` | Same administrative endpoint access as `admin`. |
 
-Call `POST /api/auth/request-code` with `{ "email": "customer@example.com" }`, then submit the received code to `POST /api/auth/verify-code` with `{ "email": "customer@example.com", "code": "123456" }`. Verification returns the standard Bearer JWT session response. A profile is created with the `customer` role only after successful verification; existing profiles, including legacy password-based accounts, are matched by email. Requests are limited to one code per email every 60 seconds. `GET /api/auth/me` returns the authenticated profile. Provision the first administrator directly in PostgreSQL through an approved operational process.
+Call `POST /api/auth/request-code` with `{ "email": "customer@example.com" }`, then submit the received code to `POST /api/auth/verify-code` with `{ "email": "customer@example.com", "code": "123456" }`. Verification returns `accessToken`, `tokenType`, `expiresIn`, and the user in JSON. Send the access token as a Bearer token on authenticated requests; after expiration, the user must sign in again. No refresh token or session cookie is issued. A profile is created with the `customer` role only after successful verification; existing profiles, including legacy password-based accounts, are matched by email. Requests are limited to one code per email every 60 seconds. `GET /api/auth/me` returns the authenticated profile. Provision the first administrator directly in PostgreSQL through an approved operational process.
 
 ### Google OAuth setup
 
@@ -208,6 +208,7 @@ Authentication labels:
 | `POST` | `/api/auth/verify-code` | Public | Verifies `email` and `code`, creates a customer profile if needed, and returns a Bearer access token. |
 | `GET` | `/api/auth/google` | Public | Starts the Google OAuth authorization-code flow. |
 | `GET` | `/api/auth/google/callback` | Public | Validates the OAuth callback and returns the standard Bearer JWT session response. |
+| `POST` | `/api/auth/logout` | Public | Stateless sign-out acknowledgement; the client discards its access token. |
 | `GET` | `/api/auth/me` | Customer token | Returns the authenticated Soibi profile, including role. |
 | `PATCH` | `/api/auth/me` | Customer token | Updates one or more profile contact fields (`fullName`, `phone`, `preferredContactMethod`, `country`, `state`, `city`, `address`). Email and account identifiers are not editable here. |
 
@@ -418,11 +419,12 @@ Create a blog post:
   "excerpt": "How thoughtful details shape a lasting wardrobe.",
   "content": "Full post body...",
   "coverImageUrl": "https://images.example.com/blog/perfect-fit.jpg",
-  "status": "published"
+  "status": "published",
+  "sortOrder": 0
 }
 ```
 
-`title`, `slug`, and `content` are required. `excerpt`, `coverImageUrl`, and `publishedAt` are optional. `status` is `draft` or `published`; publishing without a `publishedAt` value timestamps the post automatically. Cover images are uploaded by the frontend and stored as URL strings only.
+`title`, `slug`, and `content` are required. `excerpt`, `coverImageUrl`, `publishedAt`, and `sortOrder` are optional. `sortOrder` is a non-negative integer and defaults to `0`. `status` is `draft` or `published`; publishing without a `publishedAt` value timestamps the post automatically. Blog post responses include `sortOrder`. Cover images are uploaded by the frontend and stored as URL strings only.
 
 ## Contact
 

@@ -9,6 +9,7 @@ export interface BlogPost {
   coverImageUrl: string | null;
   status: BlogPostStatus;
   publishedAt: string | null;
+  sortOrder: number;
   createdAt: string;
   updatedAt: string;
 }
@@ -21,6 +22,7 @@ export interface CreateBlogPostInput {
   coverImageUrl?: string | null;
   status?: BlogPostStatus;
   publishedAt?: string | null;
+  sortOrder?: number;
 }
 
 export type UpdateBlogPostInput = Partial<CreateBlogPostInput>;

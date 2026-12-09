@@ -1,10 +1,5 @@
 import 'dotenv/config';
 
-const refreshTokenGracePeriodSeconds = Number(process.env['REFRESH_TOKEN_GRACE_PERIOD_SECONDS'] ?? '30');
-if (!Number.isInteger(refreshTokenGracePeriodSeconds) || refreshTokenGracePeriodSeconds < 0) {
-  throw new Error('REFRESH_TOKEN_GRACE_PERIOD_SECONDS must be a non-negative integer');
-}
-
 function requireEnv(key: string): string {
   const value = process.env[key];
   if (!value) throw new Error(`Missing required environment variable: ${key}`);
@@ -19,9 +14,6 @@ export const env = {
   databaseSsl: process.env['DATABASE_SSL'] === 'true',
   jwtSecret: requireEnv('JWT_SECRET'),
   jwtExpiresIn: process.env['JWT_EXPIRES_IN'] ?? '15m',
-  refreshTokenExpiresIn: process.env['REFRESH_TOKEN_EXPIRES_IN'] ?? '30d',
-  refreshTokenGracePeriodSeconds,
-  refreshCookieSameSite: (process.env['REFRESH_COOKIE_SAME_SITE'] ?? 'lax') as 'strict' | 'lax' | 'none',
 
   googleClientId: requireEnv('GOOGLE_CLIENT_ID'),
   googleClientSecret: requireEnv('GOOGLE_CLIENT_SECRET'),

@@ -8,6 +8,7 @@ const fields = {
   coverImageUrl: z.string().url('coverImageUrl must be a valid URL').nullable().optional(),
   status: z.enum(['draft', 'published']).optional(),
   publishedAt: z.string().datetime('publishedAt must be an ISO date-time').nullable().optional(),
+  sortOrder: z.number().int().min(0).optional(),
 };
 
 export const createBlogPostSchema = z.object(fields);
